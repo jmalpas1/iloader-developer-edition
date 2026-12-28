@@ -1,0 +1,44 @@
+name: iLoader Developer Edition
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: nab138/iloader
+          ref: 78dc66b5fdc5dcc18b67712b0802e718c61c610f # v2.4.8
+          path: upstream
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: oven-sh/setup-bun@v2
+      - run: choco install strawberryperl make --no-progress -y
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node test-picker.mjs
+      - run: python ../patch.py
+        working-directory: upstream
+      - run: bun install --frozen-lockfile
+        working-directory: upstream
+      - run: bun run tauri build --no-bundle
+        working-directory: upstream
+      - run: |
+          Copy-Item upstream/src-tauri/target/release/iloader.exe iLoader-Developer-Edition.exe
+          Get-FileHash iLoader-Developer-Edition.exe -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v7
+        with:
+          name: iLoader-Developer-Edition-Windows-x64
+          path: iLoader-Developer-Edition.exe
+          if-no-files-found: error
